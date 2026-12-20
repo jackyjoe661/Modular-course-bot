@@ -1,11 +1,14 @@
 {
   "name": "OneClick Course Bot",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-
+  "image": "https://microsoft.com",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "forwardPorts": [
     6080
   ],
-
   "portsAttributes": {
     "6080": {
       "label": "Open Cloud Screen",

@@ -1,17 +1,11 @@
 {
-  "name": "OneClick Course Bot",
+  "name": "Modular Course Bot",
   "image": "https://microsoft.com",
-  "features": {
-    "ghcr.io/devcontainers/features/sshd:1": {
-      "version": "latest"
-    }
-  },
-  "forwardPorts": [
-    6080
-  ],
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y xfce4 novnc websockify xvfb x11vnc && pip install -r requirements.txt && playwright install chromium --with-deps",
+  "forwardPorts":,
   "portsAttributes": {
     "6080": {
-      "label": "Open Cloud Screen",
+      "label": "Cloud Screen",
       "onAutoForward": "notify"
     }
   }

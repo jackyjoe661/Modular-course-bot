@@ -1,6 +1,8 @@
 import os
+import random
 import time
 import urllib.request
+
 import cv2
 import numpy as np
 from playwright.sync_api import sync_playwright
@@ -10,10 +12,12 @@ NTFY_SERVER = os.getenv("NTFY_SERVER", "https://ntfy.sh").rstrip("/")
 NTFY_TOPIC = os.getenv("NTFY_TOPIC", "")
 TEMPLATE_PATH = os.getenv("TEMPLATE_PATH", "next_btn.png")
 
-DWELL_SECONDS = int(os.getenv("DWELL_SECONDS", "25"))
+MIN_WAIT_SECONDS = int(os.getenv("MIN_WAIT_SECONDS", "600"))   # 10 min
+MAX_WAIT_SECONDS = int(os.getenv("MAX_WAIT_SECONDS", "1500"))  # 25 min
 MAX_STEPS = int(os.getenv("MAX_STEPS", "200"))
 MATCH_THRESHOLD = float(os.getenv("MATCH_THRESHOLD", "0.78"))
 MANUAL_LOGIN_WAIT = os.getenv("MANUAL_LOGIN_WAIT", "0") == "1"
+CHROME_BINARY = os.getenv("CHROME_BINARY", "").strip()
 
 VERIFY_KEYWORDS = (
     "face verification",
@@ -91,6 +95,19 @@ def find_and_click_next(page, template_gray) -> tuple[bool, float]:
     return True, best_val
 
 
+def resolve_browser_executable() -> str | None:
+    candidates = [
+        CHROME_BINARY,
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium-browser",
+        "/usr/bin/chromium",
+    ]
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
 def launch_browser(p):
     common_args = {
         "user_data_dir": "./chrome_data",
@@ -103,13 +120,18 @@ def launch_browser(p):
             "--window-size=1280,720",
         ],
     }
-    chrome_path = "/usr/bin/google-chrome"
-    if os.path.exists(chrome_path):
-        return p.chromium.launch_persistent_context(executable_path=chrome_path, **common_args)
+    exe_path = resolve_browser_executable()
+    if exe_path:
+        print(f"[BROWSER] Using executable: {exe_path}")
+        return p.chromium.launch_persistent_context(executable_path=exe_path, **common_args)
+    print("[BROWSER] Using Playwright default Chromium")
     return p.chromium.launch_persistent_context(**common_args)
 
 
 def main() -> None:
+    if MIN_WAIT_SECONDS > MAX_WAIT_SECONDS:
+        raise ValueError("MIN_WAIT_SECONDS cannot be greater than MAX_WAIT_SECONDS")
+
     template_gray = cv2.imread(TEMPLATE_PATH, cv2.IMREAD_GRAYSCALE)
     if template_gray is None:
         raise FileNotFoundError(f"Template image not found: {TEMPLATE_PATH}")
@@ -129,8 +151,9 @@ def main() -> None:
             input(msg + "\n")
 
         for step in range(1, MAX_STEPS + 1):
-            print(f"[Step {step}/{MAX_STEPS}] Waiting {DWELL_SECONDS}s...")
-            time.sleep(DWELL_SECONDS)
+            wait_sec = random.randint(MIN_WAIT_SECONDS, MAX_WAIT_SECONDS)
+            print(f"[Step {step}/{MAX_STEPS}] Waiting {wait_sec // 60}m {wait_sec % 60}s...")
+            time.sleep(wait_sec)
 
             if page_needs_manual_verify(page):
                 page.screenshot(path="debug_screen.png", full_page=False)
